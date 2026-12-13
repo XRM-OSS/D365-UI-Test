@@ -43,6 +43,38 @@ const [url, user, password, mfaSecret] = config.split(",");
 await xrmTest.open(url, { userName: user, password: password, mfaSecret: mfaSecret ?? undefined });
 ```
 
+## Use an existing Chromium browser
+
+If a test needs the cookies from an existing Chrome or Edge session, create
+a new test tab in that browser's default context with `connectOverCDP()`.
+Use a browser and profile dedicated to testing.
+
+```typescript
+const endpoint = process.env.D365_CDP_URL;
+if (!endpoint) {
+    throw new Error("Set D365_CDP_URL to a browser-level CDP endpoint.");
+}
+
+const xrmTest = new XrmUiTest();
+await xrmTest.connectOverCDP(endpoint);
+
+// Run your normal xrmTest.open(...) and assertions here.
+// In a test runner, call close() from afterAll even if an assertion fails.
+await xrmTest.close();
+```
+
+For a local browser with remote debugging enabled, use its HTTP discovery
+address, such as `http://127.0.0.1:9223`. If a hosted browser supplies a
+browser-level WebSocket URL, pass the full URL to `D365_CDP_URL` including
+its path and any query parameters. For example, see the connection
+instructions for a [hosted virtual browser](https://cloudbrowser.tv/virtual-browser#virtual-browser-automation).
+Keep credential-bearing endpoints in your secret store.
+
+The test gets a new tab, so it shares cookies with the default context
+but does not reuse another tab's `sessionStorage`. `xrmTest.close()` closes the test tab and
+disconnects the test client while leaving the browser and its existing tabs
+open.
+
 ## D365 Online Organizations
 Authentication with the default Microsoft D365 authentication provider is implemented by default. Nothing to take care of.
 
