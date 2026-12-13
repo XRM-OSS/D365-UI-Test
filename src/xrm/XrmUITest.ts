@@ -67,6 +67,7 @@ export interface OpenProperties {
 export class XrmUiTest {
     private _browser: playwright.Browser;
     private _context: playwright.BrowserContext;
+    private _attached = false;
 
     private _page: playwright.Page;
     private _crmUrl: string;
@@ -130,7 +131,7 @@ export class XrmUiTest {
     }
 
     /**
-     * Gets the browser object that was generated when launching playwright
+     * Gets the browser launched by or attached to Playwright
      */
     get browser() {
         return this._browser;
@@ -315,12 +316,54 @@ export class XrmUiTest {
         launchOptions?: playwright.LaunchOptions,
         contextOptions?: playwright.BrowserContextOptions,
     ): Promise<[playwright.Browser, playwright.BrowserContext, playwright.Page]> => {
+        if (this._attached && this._browser.isConnected()) {
+            throw new Error("Close the attached browser session before launching a new browser.");
+        }
+
         this._browser = await playwright[browser].launch(launchOptions);
+        this._attached = false;
         // tslint:disable-next-line:no-null-keyword
         this._context = await this._browser.newContext({ viewport: null, ...contextOptions });
         this._page = await this._context.newPage();
 
         return [this._browser, this._context, this._page];
+    }
+
+    /**
+     * Connects over CDP to a running Chromium browser and opens a test tab in
+     * its default context. The new tab shares that context's cookies.
+     *
+     * @param endpointURL A browser-level WebSocket URL or HTTP discovery URL.
+     * @returns The attached browser, existing context and new test page.
+     * @remarks close() closes the test page and disconnects. The remote
+     * browser, its default context and the owner's other tabs stay open.
+     */
+    connectOverCDP = async (
+        endpointURL: string,
+    ): Promise<[playwright.Browser, playwright.BrowserContext, playwright.Page]> => {
+        if (this._browser?.isConnected()) {
+            throw new Error("Close the current browser session before attaching to another browser.");
+        }
+
+        const browser = await playwright.chromium.connectOverCDP(endpointURL);
+        try {
+            const [context] = browser.contexts();
+            if (!context) {
+                throw new Error("The connected Chromium browser has no default context.");
+            }
+
+            const page = await context.newPage();
+            this._browser = browser;
+            this._context = context;
+            this._page = page;
+            this._attached = true;
+
+            return [browser, context, page];
+        }
+        catch (error) {
+            await browser.close().catch(() => undefined);
+            throw error;
+        }
     }
 
     /**
@@ -429,10 +472,18 @@ export class XrmUiTest {
     }
 
     /**
-     * Closes the playwright browser session
+     * Closes a launched browser, or closes the test tab and disconnects
+     * when attached to an existing Chromium browser.
      */
     close = async () => {
-        await this.browser.close();
+        try {
+            if (this._attached && this.browser.isConnected()) {
+                await this.page.close();
+            }
+        }
+        finally {
+            await this.browser.close();
+        }
     }
 
     private logIfDebug (message: string) {

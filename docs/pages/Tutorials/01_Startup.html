@@ -114,6 +114,34 @@
 <span class="hljs-comment">// Log into D365</span>
 <span class="hljs-keyword">await</span> xrmTest.open(url, { <span class="hljs-attr">userName</span>: user, <span class="hljs-attr">password</span>: password, <span class="hljs-attr">mfaSecret</span>: mfaSecret ?? <span class="hljs-literal">undefined</span> });
 </code></pre>
+				<a href="#use-an-existing-chromium-browser" id="use-an-existing-chromium-browser" style="color: inherit; text-decoration: none;">
+					<h2>Use an existing Chromium browser</h2>
+				</a>
+				<p>If a test needs the cookies from an existing Chrome or Edge session, create
+a new test tab in that browser&#39;s default context with <code>connectOverCDP()</code>.
+Use a browser and profile dedicated to testing.</p>
+				<pre><code class="language-typescript">const endpoint = process.env.D365_CDP_URL;
+if (!endpoint) {
+    throw new Error(&quot;Set D365_CDP_URL to a browser-level CDP endpoint.&quot;);
+}
+
+const xrmTest = new XrmUiTest();
+await xrmTest.connectOverCDP(endpoint);
+
+// Run your normal xrmTest.open(...) and assertions here.
+// In a test runner, call close() from afterAll even if an assertion fails.
+await xrmTest.close();
+</code></pre>
+				<p>For a local browser with remote debugging enabled, use its HTTP discovery
+address, such as <code>http://127.0.0.1:9223</code>. If a hosted browser supplies a
+browser-level WebSocket URL, pass the full URL to <code>D365_CDP_URL</code> including
+its path and any query parameters. For example, see the connection
+instructions for a <a href="https://cloudbrowser.tv/virtual-browser#virtual-browser-automation">hosted virtual browser</a>.
+Keep credential-bearing endpoints in your secret store.</p>
+				<p>The test gets a new tab, so it shares cookies with the default context
+but does not reuse another tab&#39;s <code>sessionStorage</code>. <code>xrmTest.close()</code> closes the test tab and
+disconnects the test client while leaving the browser and its existing tabs
+open.</p>
 				<a href="#d365-online-organizations" id="d365-online-organizations" style="color: inherit; text-decoration: none;">
 					<h2>D365 Online Organizations</h2>
 				</a>
